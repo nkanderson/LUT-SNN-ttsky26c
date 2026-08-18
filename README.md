@@ -1,27 +1,32 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# LUT Spiking Network Classifier
+
+A Tiny Tapeout tile implementing a look-up-table (LUT) spiking network that classifies line
+orientation in a 3x3 binary grid, with weights a client can rewrite at runtime.
 
 - [Read the documentation for project](docs/info.md)
 
-## What is Tiny Tapeout?
+| | |
+| --- | --- |
+| task | 3x3 grid -> vertical / horizontal |
+| network | 4 tables x 2 anchor pairs, 8-bit entries |
+| weights | 320 bits, runtime-writable in 40 clocks |
+| latency | 2 cycles, gapless streaming |
+| multipliers | zero |
+| accuracy | 100% on the clean six, 80.99% at flip=0.1 |
+| tile | 1x2 |
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+## Testing
 
-To learn more and get started, visit https://tinytapeout.com.
+```sh
+cd test && make          # cocotb + Icarus, 7 tests, enumerates all 512 grids
+```
 
-## Set up your Verilog project
-
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
-
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
-
-## Enable GitHub actions to build the results page
-
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+Reference weights and golden vectors are vendored under `test/weights/` and
+`test/golden_vectors/` so the suite is self-contained. `test/lut_model.py` is a Python
+reference model, checked against the golden vectors before anything relies on it, which is
+what makes it possible to predict the correct output for *client-supplied* weights.
 
 ## Resources
 
@@ -31,12 +36,3 @@ The GitHub action will automatically build the ASIC files using [LibreLane](http
 - [Join the community](https://tinytapeout.com/discord)
 - [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
 
-## What next?
-
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
