@@ -13,7 +13,10 @@ project:
   top_module:  "tt_um_nkanderson_lut_snn"
 
   # The project's source files, in ./src.
+  # lut_pkg.sv must stay first: both Yosys and Icarus require a package to be
+  # read before the modules that reference it.
   source_files:
+    - "lut_pkg.sv"
     - "lut_layer.sv"
     - "lut_net.sv"
     - "tt_um_nkanderson_lut_snn.sv"

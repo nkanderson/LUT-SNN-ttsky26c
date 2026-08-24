@@ -15,6 +15,8 @@
 // out_valid pulses two cycles later alongside selected_class. Back-to-back
 // inputs stream without gaps.
 //
+// Shape comes from lut_pkg, so this module has no parameters of its own.
+//
 // Weights are inputs, not constants: they pass straight through to lut_layer
 // from the config register in tt_um_nkanderson_lut_snn.sv. Changing them takes
 // effect on the next grid presented, with no flush needed, because nothing
@@ -29,44 +31,37 @@
 
 `default_nettype none
 
-module lut_net #(
-    parameter int N_IN       = 9,
-    parameter int N_OUT      = 2,
-    parameter int N_TABLES   = 4,
-    parameter int N_ANCHORS  = 2,
-    parameter int DATA_WIDTH = 8,
-
-    // Derived, and parameters only because the port list needs them visible.
-    // Not meant to be overridden.
-    parameter int CLASS_W = (N_OUT > 1) ? $clog2(N_OUT) : 1,
-    parameter int N_ROWS  = 1 << N_ANCHORS,
-    parameter int IDX_W   = (N_IN > 1) ? $clog2(N_IN) : 1
-) (
+module lut_net (
     input  wire clk,
     input  wire reset,
     input  wire in_valid,
-    input  wire [N_IN-1:0] grid,
+    input  wire [lut_pkg::N_IN-1:0]   grid,
 
-    input  wire [N_TABLES*N_ANCHORS*IDX_W-1:0]         anchor_a_flat,
-    input  wire [N_TABLES*N_ANCHORS*IDX_W-1:0]         anchor_b_flat,
-    input  wire [N_TABLES*N_ROWS*N_OUT*DATA_WIDTH-1:0] tables_flat,
+    input  wire [lut_pkg::ANC_W-1:0]  anchor_a_flat,
+    input  wire [lut_pkg::ANC_W-1:0]  anchor_b_flat,
+    input  wire [lut_pkg::TBL_W-1:0]  tables_flat,
 
-    output logic [CLASS_W-1:0] selected_class,
+    output logic [lut_pkg::CLASS_W-1:0] selected_class,
     output logic out_valid
 );
 
-    localparam int ACC_WIDTH = DATA_WIDTH + $clog2(N_TABLES);
+    // Aliases so the logic below reads without lut_pkg:: on every line.
+    localparam int N_IN       = lut_pkg::N_IN;
+    localparam int N_OUT      = lut_pkg::N_OUT;
+    localparam int DATA_WIDTH = lut_pkg::DATA_WIDTH;
+    localparam int ACC_WIDTH  = lut_pkg::ACC_WIDTH;
+    localparam int CLASS_W    = lut_pkg::CLASS_W;
 
-    // Any two values with lit below dark behave identically here.
+    // Any two values with lit < dark behave identically here.
     localparam logic signed [DATA_WIDTH-1:0] LIT_TIME  = -1;
     localparam logic signed [DATA_WIDTH-1:0] DARK_TIME =  1;
 
     logic [N_IN-1:0] grid_q;
     logic            valid_q, valid_q2;
 
-    logic [N_IN*DATA_WIDTH-1:0]  x_flat;
-    logic [N_OUT*ACC_WIDTH-1:0]  y_flat;
-    logic signed [ACC_WIDTH-1:0] y [0:N_OUT-1];
+    logic [lut_pkg::IN_LATENCY_W-1:0]  x_flat;
+    logic [lut_pkg::OUT_LATENCY_W-1:0] y_flat;
+    logic signed [ACC_WIDTH-1:0]       y [0:N_OUT-1];
 
     // Cell i is grid[N_IN-1-i]: bit 8 is the top-left cell. Element 0 of the
     // flat vector sits in the high slot, matching lut_layer's convention.
@@ -77,16 +72,7 @@ module lut_net #(
         end
     end
 
-    lut_layer #(
-        .N_IN       (N_IN),
-        .N_OUT      (N_OUT),
-        .N_TABLES   (N_TABLES),
-        .N_ANCHORS  (N_ANCHORS),
-        .DATA_WIDTH (DATA_WIDTH),
-        .ACC_WIDTH  (ACC_WIDTH),
-        .N_ROWS     (N_ROWS),
-        .IDX_W      (IDX_W)
-    ) u_layer (
+    lut_layer u_layer (
         .x_flat        (x_flat),
         .anchor_a_flat (anchor_a_flat),
         .anchor_b_flat (anchor_b_flat),

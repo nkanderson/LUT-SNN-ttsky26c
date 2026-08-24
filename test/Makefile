@@ -6,7 +6,8 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = lut_layer.sv lut_net.sv tt_um_nkanderson_lut_snn.sv
+# lut_pkg.sv first: Icarus needs the package read before its users.
+PROJECT_SOURCES = lut_pkg.sv lut_layer.sv lut_net.sv tt_um_nkanderson_lut_snn.sv
 
 ifneq ($(GATES),yes)
 

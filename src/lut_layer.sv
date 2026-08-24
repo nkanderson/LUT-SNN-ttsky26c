@@ -32,30 +32,31 @@
 // Flat field layout, used consistently on every port here: element 0 occupies
 // the *most* significant slot. That makes the config byte stream in the wrapper
 // come out in the same order as the reference .mem file lines.
+//
+// Shape comes from lut_pkg, so this module has no parameters of its own and
+// cannot disagree with lut_net or the wrapper about a port width.
 
 `default_nettype none
 
-module lut_layer #(
-    parameter int N_IN       = 9,   // input latencies
-    parameter int N_OUT      = 2,   // output latencies
-    parameter int N_TABLES   = 4,   // n_t
-    parameter int N_ANCHORS  = 2,   // n_c, so 2**N_ANCHORS rows per table
-    parameter int DATA_WIDTH = 8,   // bits per stored entry; see the note above
+module lut_layer (
+    input  wire  [lut_pkg::IN_LATENCY_W-1:0]  x_flat,
 
-    // Derived, and parameters only because the port list needs them visible.
-    // Not meant to be overridden.
-    parameter int ACC_WIDTH = DATA_WIDTH + $clog2(N_TABLES),
-    parameter int N_ROWS    = 1 << N_ANCHORS,
-    parameter int IDX_W     = (N_IN > 1) ? $clog2(N_IN) : 1
-) (
-    input  wire  [N_IN*DATA_WIDTH-1:0]                  x_flat,
+    input  wire  [lut_pkg::ANC_W-1:0]         anchor_a_flat,
+    input  wire  [lut_pkg::ANC_W-1:0]         anchor_b_flat,
+    input  wire  [lut_pkg::TBL_W-1:0]         tables_flat,
 
-    input  wire  [N_TABLES*N_ANCHORS*IDX_W-1:0]         anchor_a_flat,
-    input  wire  [N_TABLES*N_ANCHORS*IDX_W-1:0]         anchor_b_flat,
-    input  wire  [N_TABLES*N_ROWS*N_OUT*DATA_WIDTH-1:0] tables_flat,
-
-    output logic [N_OUT*ACC_WIDTH-1:0]                  y_flat
+    output logic [lut_pkg::OUT_LATENCY_W-1:0] y_flat
 );
+
+    // Aliases so the logic below reads without lut_pkg:: on every line.
+    localparam int N_IN       = lut_pkg::N_IN;
+    localparam int N_OUT      = lut_pkg::N_OUT;
+    localparam int N_TABLES   = lut_pkg::N_TABLES;
+    localparam int N_ANCHORS  = lut_pkg::N_ANCHORS;
+    localparam int DATA_WIDTH = lut_pkg::DATA_WIDTH;
+    localparam int ACC_WIDTH  = lut_pkg::ACC_WIDTH;
+    localparam int N_ROWS     = lut_pkg::N_ROWS;
+    localparam int IDX_W      = lut_pkg::IDX_W;
 
     localparam int N_ANC = N_TABLES * N_ANCHORS;
     localparam int N_ENT = N_TABLES * N_ROWS * N_OUT;
@@ -99,6 +100,10 @@ module lut_layer #(
         for (int k = 0; k < N_OUT; k++) begin
             y[k] = '0;
             for (int i = 0; i < N_TABLES; i++) begin
+                // Index into the row computed by the idx within a given table,
+                // then multiply by N_OUT to get the the entry number, since each
+                // row has N_OUT entries. Add k to get the desired entry for the
+                // output class.
                 y[k] = y[k] +
                        ACC_WIDTH'(tables[(i*N_ROWS + int'(idx[i]))*N_OUT + k]);
             end

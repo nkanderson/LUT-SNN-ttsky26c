@@ -50,9 +50,15 @@ grid[2] grid[1] grid[0]
 ### Configuration
 
 Weights live in a 320-bit shift chain. Hold `CFG_WE` high and present one byte per clock on
-`ui[7:0]` for **40 clocks**. The byte displaced off the top of the chain appears on `uo[7:0]`
-in the same cycle, so a single pass both loads the new weights and reads back the old ones.
-Writing those captured bytes back restores the previous contents.
+`ui[7:0]` for **40 clocks**, keeping `IN_VALID` low for the whole load. The byte displaced off
+the top of the chain appears on `uo[7:0]` in the same cycle, so a single pass both loads the new
+weights and reads back the old ones. Writing those captured bytes back restores the previous
+contents.
+
+`IN_VALID` matters because the input path is not gated on `CFG_WE`: the network keeps sampling
+it during a load, so asserting it mid-shift classifies a grid against half-written weights. The
+answer is wrong and you cannot see it anyway, since `uo[7:0]` is carrying config bytes at the
+time. Holding `IN_VALID` low avoids it entirely.
 
 Byte order:
 
