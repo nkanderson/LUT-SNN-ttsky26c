@@ -1,0 +1,82 @@
+# A long-lived dev container holding the Tiny Tapeout toolchain.
+#
+# This builds the same image .devcontainer uses for VS Code, so it is a close
+# match for CI: ubuntu-24.04, apt iverilog, and cocotb pinned by
+# test/requirements.txt. Running the tests here rather than on the host avoids
+# whatever iverilog/python happens to be installed locally disagreeing with what
+# the workflow will use.
+#
+# The container is meant to be started once and used interactively:
+#
+#     docker compose up -d          # start it (builds the image on first run)
+#     docker compose exec dev bash  # drop into a shell, as often as you like
+#     docker compose down           # stop and remove it when finished
+#
+# Inside the shell you land in /work, the repo root:
+#
+#     cd test && make               # run the suite
+#
+# RTL simulation is all this container does. Hardening and gate-level simulation
+# do not work here - the image has LibreLane but none of the EDA tools it drives,
+# no Docker to fetch them with, and no PDK. See the README for why, and for the
+# options to run them locally.
+#
+# For a single command without keeping a container around:
+#
+#     docker compose run --rm dev make -C test
+#
+# `command: sleep infinity` is what keeps the container alive for `exec`. A
+# service whose command exits - `make`, say - would stop the moment `up`
+# finished, and `exec` would have nothing to attach to.
+#
+# The repo is bind-mounted, not copied, so test/tb.fst and test/results.xml are
+# written straight onto the host. Open the waveform with your own viewer - no
+# extra volume and no copy-out step:
+#
+#     gtkwave test/tb.fst test/tb.gtkw
+#     surfer  test/tb.fst
+#
+# Rebuild after changing .devcontainer/Dockerfile or test/requirements.txt:
+#     docker compose build
+
+services:
+  dev:
+    build:
+      # Context is the repo root because the Dockerfile COPYs test/requirements.txt
+      # and .devcontainer/copy_tt_support_tools.sh.
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+    image: tt-lut-snn
+
+    working_dir: /work
+    volumes:
+      - .:/work
+
+    # The host account is 1000:1000, which is also the image's vscode user, so
+    # files created in the bind mount come back owned by the host user instead
+    # of root. Override with `docker compose run --user $(id -u):$(id -g) ...`
+    # if your ids differ.
+    user: "1000:1000"
+
+    environment:
+      # cocotb lives in the image's venv, which .devcontainer activates through
+      # .bashrc. compose does not run a login shell, so put it on PATH directly
+      # rather than relying on that.
+      PATH: /ttsetup/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      # Inherited from the image, where .devcontainer sets it. Nothing in this
+      # container populates it, so it points at a directory that does not exist
+      # and `make GATES=yes` cannot work as-is. To enable gate-level runs, mount
+      # a PDK read-only and point this at whichever directory holds sky130A/:
+      #     volumes:  - ~/.volare/volare/sky130/versions/<hash>:/pdk:ro
+      #     PDK_ROOT: /pdk
+      PDK_ROOT: /home/vscode/ttsetup/pdk
+      # Keep Python from leaving __pycache__ behind in the bind mount.
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    # Keeps the container running so `docker compose exec` has something to
+    # attach to. It costs nothing; sleep is not a busy loop.
+    command: sleep infinity
+
+    # So an `exec ... bash` session behaves like a normal terminal.
+    stdin_open: true
+    tty: true

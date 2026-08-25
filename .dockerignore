@@ -1,0 +1,14 @@
+# The whole repo is sent to the Docker daemon as build context. It is tiny
+# today, but LibreLane output lands in runs/ and is hundreds of megabytes, so
+# exclude the generated directories before they appear.
+.git
+runs
+tt_submission
+tt
+test/sim_build
+test/results.xml
+test/gate_level_netlist.v
+**/__pycache__
+*.fst
+*.fst.hier
+*.vcd
